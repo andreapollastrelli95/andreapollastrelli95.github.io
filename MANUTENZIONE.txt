@@ -1,0 +1,25 @@
+PORTFOLIO (SITO PERSONALE E APP PERSONALI ONLINE)
+=================================================
+
+A COSA SERVE
+Sito portfolio.
+La cartella app/ contiene le app personali online (Google Apps Script) e LIFE OS.
+La cartella tg-di-famiglia/ tiene vivo il link del volantino.
+
+COME SI APRE
+https://andreapollastrelli95.github.io/
+
+COSA FARE OGNI TANTO
+Copia il progetto "Archivi AI" da script.google.com (menu ⋮ > Crea una copia).
+
+SE NON FUNZIONA
+1. Controlla Internet e riapri l’app.
+2. Se parla di "quota": aspetta domani, non è rotta.
+3. Se parla di "chiave": creane una nuova su aistudio.google.com/apikey e inseriscila.
+4. Apri la cartella del progetto con Antigravity (o un altro assistente) e scrivi:
+   "Leggi AGENTS.md. L’app Portfolio (sito personale e app personali online) non funziona: ecco cosa vedo: ..."
+
+NON FARE MAI
+- Non inserire una carta di credito e non attivare piani a pagamento.
+- Non cancellare progetti, database o cartelle: prima sposta in "_da_eliminare".
+- Non mandare la chiave Gemini a nessuno.
