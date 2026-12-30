@@ -1,5 +1,6 @@
 <!doctype html>
 <html lang="it"><head>
+<meta name="referrer" content="no-referrer">
 <link rel="apple-touch-icon" href="icona.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>
 (function () {
@@ -20,14 +21,21 @@
     };
   }
   window.__run = runner(null, null);
-  // Senza la chiave personale nel link: si apre la demo pubblica con dati fittizi.
-  if (!K) { location.replace("https://andreapollastrelli95.github.io/project-command-center-demo/"); return; }
+  if (!K) {
+    location.replace("abbina.html?app=pcc.html");
+    return;
+  }
+  if (m) {
+    try { history.replaceState(null, "", location.pathname); } catch (e) {}
+  }
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
 })();
 </script>
 <base target="_top"><meta charset="utf-8"><title>Project Command Center</title></head>
 <body><div id="root"></div>
 <script>
 (function () {
+  if (!window.__K) return;
   var APP = "pcc";
   var realFetch = window.fetch.bind(window);
   function reply(status, obj) { return new Response(JSON.stringify(obj), { status: status, headers: { "Content-Type": "application/json" } }); }
@@ -61,6 +69,7 @@
     var a = document.activeElement;
     return !!a && (a.tagName === "TEXTAREA" || (a.tagName === "INPUT" && !/^(checkbox|radio|button|file|date|color)$/.test(a.type))) && !!a.value;
   }
+  window.addEventListener("online", function () { setTimeout(check, 450); });
   function check() {
     if (window.__ownSync || checking || pending > 0 || seen === null || document.visibilityState !== "visible" || typing()) return;
     checking = true;
@@ -68,7 +77,7 @@
       .withSuccessHandler(function (r) {
         checking = false;
         var v = r && r.status === 200 ? ver(r.body) : null;
-        if (v == null || v === seen || pending > 0 || typing()) return;
+        if (v == null || v === seen || pending > 0 || document.hidden || typing()) return;
         try {
           var last = Number(sessionStorage.getItem("app-refresh-at") || 0);
           if (Date.now() - last < 15000) return; // mai più di un ricaricamento ogni 15 secondi

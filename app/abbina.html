@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; media-src 'self' blob:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>Abbina questo dispositivo</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f5ee;color:#173c33;font:16px/1.5 system-ui,sans-serif}
+main{width:min(100%,520px);margin:auto;padding:max(24px,env(safe-area-inset-top)) 20px max(34px,env(safe-area-inset-bottom))}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;color:#255a4d;font-size:.88rem}
+.brand svg{padding:9px;border-radius:12px;background:#124b3e;color:white}
+h1{font-size:clamp(28px,6vw,36px);line-height:1.1;letter-spacing:-.04em;margin:28px 0 12px}
+h2{font-size:1.05rem;margin:0 0 6px}p{margin:8px 0 18px}article{padding:18px;border:1px solid #d5e0d9;background:#fff;border-radius:18px}
+ol{padding-left:22px;margin:6px 0}li+li{margin-top:10px}li::marker{font-weight:bold;color:#276455}
+button{display:block;width:100%;margin-top:14px;padding:13px;border-radius:14px;font:inherit;font-weight:650;cursor:pointer;background:#154c40;color:#fff;border:1px solid transparent}
+button:disabled{opacity:.6}.dim{font-size:.875rem;color:#436156;margin:12px 0}.outline{background:transparent;color:#164c3f;border-color:#94b1a6}
+[hidden]{display:none!important}video{display:block;max-height:42vh;width:100%;object-fit:cover;border-radius:14px;background:#112822}
+#msg{font-weight:550;margin:12px 0 0}#msg:empty{display:none}details{margin-top:22px}summary{cursor:pointer;font-weight:600}
+</style>
+<script src="abbina-v1.js" defer></script>
+</head>
+<body><main>
+<div class="brand"><svg width="40" height="40" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 10V8a8 8 0 0 1 16 0v2M3 10h18v12H3zM12 14v4"/></svg><span id="name">App personali</span></div>
+<h1>Abbina questo dispositivo</h1>
+<p>Per vedere i tuoi dati serve l’accesso personale. I documenti restano nell’archivio originale.</p>
+<article id="steps">
+<h2>Sull’iPhone</h2>
+<ol><li>Sul tuo PC apri <strong>APP HUB → Strumenti → Abbinamento iPhone → ABBINA APP PRIVATE</strong>.</li>
+<li>Verifica il tuo spazio e scegli <strong>Mostra QR privato</strong>.</li>
+<li>Qui sotto attiva la fotocamera e inquadra il QR sul PC.</li></ol></article>
+<video id="video" playsinline muted hidden></video>
+<button id="start" type="button">Inquadra il QR privato</button>
+<button id="stop" type="button" class="outline" hidden>Chiudi fotocamera</button>
+<p id="msg" role="status" aria-live="polite"></p>
+<p class="dim">La fotocamera legge il QR sul dispositivo. Nessuna immagine viene inviata. Non condividere il QR, perché autorizza l’accesso alle cinque app personali.</p>
+<button id="retry" class="outline" type="button">Ho già abbinato, riprova</button>
+<details><summary>Uso il PC o non posso usare la fotocamera</summary>
+<p>Su Windows apri la scheda dall’APP HUB del Desktop. Se usi un browser diverso, torna al profilo in cui vedi già i dati.</p>
+<p>Su iPhone puoi anche inquadrare il QR privato con Fotocamera, aprire il sito in Safari e riaprire l’HUB dallo stesso browser. Conserva la vecchia icona e non cancellare i dati dei siti.</p></details>
+<noscript>Per verificare l’abbinamento abilita JavaScript.</noscript>
+</main></body></html>

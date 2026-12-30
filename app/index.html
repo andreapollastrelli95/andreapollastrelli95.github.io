@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="it">
 <head>
+<meta name="referrer" content="no-referrer">
 <link rel="apple-touch-icon" href="icona.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>
 (function () {
@@ -21,8 +22,14 @@
     };
   }
   window.__run = runner(null, null);
-  // Senza la chiave personale nel link: si apre la demo pubblica con dati fittizi.
-  if (!K) { location.replace("https://andreapollastrelli95.github.io/archivi-ai-demo/"); return; }
+  if (!K) {
+    location.replace("abbina.html?app=index.html");
+    return;
+  }
+  if (m) {
+    try { history.replaceState(null, "", location.pathname); } catch (e) {}
+  }
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
 })();
 </script>
 
@@ -106,6 +113,12 @@ input:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible,
 .send{font-weight:600;background:var(--accent);color:var(--accent-ink);border:0;border-radius:12px;padding:0 16px;cursor:pointer}
 .send:disabled{opacity:.5;cursor:default}
 .loading{padding:24px 16px;color:var(--muted)}
+#syncBar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 16px 0;font-size:13px;color:var(--muted)}
+#syncBar button{padding:7px 12px;color:var(--accent);font-weight:600;min-height:36px}
+#syncBar button:disabled{opacity:.55}
+#syncText.issue{color:var(--err)}
+#tabs{flex-shrink:0}
+@media(max-width:440px){header small{display:none}header{gap:7px}#syncBar{margin-top:5px;font-size:12px}#syncBar button{padding:6px 9px}#app h1{font-size:17px}}
 </style>
 <title>Archivi AI</title></head>
 <body>
@@ -116,6 +129,7 @@ input:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible,
     <span class="space"></span>
     <button id="gear" class="gear" type="button" aria-pressed="false">Impostazioni</button>
   </header>
+  <div id="syncBar"><span id="syncText" role="status">Apro gli archivi…</span><button type="button" class="gear" id="syncNow">Aggiorna</button></div>
   <nav id="tabs" role="tablist" aria-label="Archivi"></nav>
   <div id="view"><p class="loading">Apro gli archivi…</p></div>
 </div>
@@ -124,6 +138,7 @@ window.addEventListener("error", function (e) { var v = document.getElementById(
 </script>
 <script>
 (() => {
+if (!window.__K) return;
 const NEW = "nuovo", SETTINGS = "impostazioni";
 const MAX_UPLOAD = 20 * 1048576;
 const SUGGESTED = ["Di cosa parlano questi documenti?", "Fammi un riassunto dei punti principali",
@@ -152,14 +167,16 @@ function docUrl(f) { return f.id ? "https:" + "//drive.google.com/file/d/" + enc
 
 // Chiamata al server Apps Script.
 function run(name, ...args) {
+  const write = !["getSettings","listArchives","ask"].includes(name);
+  if (write) { writing++; version++; }
   return new Promise((resolve, reject) => {
-    window.__run.withSuccessHandler(res => { if (res && res.archivi) archives = res.archivi; resolve(res); })
+    window.__run.withSuccessHandler(res => { if (res && validArchives(res.archivi)) { archives = res.archivi; confirmed(); } resolve(res); })
       .withFailureHandler(e => {
         let m = String((e && e.message) || e || "Errore").replace(/^(Exception|Error|Errore):\s*/i, "");
         if (/NetworkError|network/i.test(m)) m = "Connessione assente: controlla Internet e riprova.";
         reject(new Error(m));
       }).api(name, args);
-  });
+  }).finally(() => { if (write) { writing--; version++; } });
 }
 
 // ---------- lettura dei documenti nel browser ----------
@@ -519,7 +536,7 @@ function renderArchive(a) {
   bar.appendChild(el("h2", {}, a.name));
   bar.appendChild(el("p", {class: "muted"}, `${a.files.length} ${a.files.length === 1 ? "documento" : "documenti"}`));
   const details = el("details");
-  details.open = !a.files.length || store.get("archivi-doc-aperti") === true;
+  details.open = !a.files.length || store.get("archivi-doc-aperti") !== false;
   details.ontoggle = () => store.set("archivi-doc-aperti", details.open);
   details.appendChild(el("summary", {}, "Documenti e impostazioni"));
   const inner = el("div", {class: "inner"}), list = el("ul", {class: "files"});
@@ -676,13 +693,119 @@ window.addEventListener("message", async e => {
 });
 try { if (window.top.opener) window.top.opener.postMessage("archivi-ai-pronto", "*"); } catch (e) {}
 
-(async () => {
-  try { [settings] = await Promise.all([run("getSettings"), run("listArchives").then(l => { archives = l; })]); }
-  catch (e) { view.innerHTML = ""; view.appendChild(el("p", {class: "err", style: "margin:16px"}, e.message)); return; }
-  if (!settings.hasKey) { select(SETTINGS); return; }
-  const saved = store.get("archivi-scheda");
-  select(archives.some(a => a.id === saved) ? saved : (archives[0]?.id || NEW));
-})();
+// AU34. Solo i metadati dell'archivio originale. Nessuna copia dei documenti.
+let ready = false, writing = 0, version = 0, loading = false, lastCheck = 0, timer;
+const summary = document.getElementById("syncText");
+const refresh = document.getElementById("syncNow");
+function showState(text, issue = false) {
+  summary.textContent = text;
+  summary.classList.toggle("issue", issue);
+}
+function totals() {
+  const count = archives.reduce((total, a) => total + a.files.length, 0);
+  return archives.length + (archives.length === 1 ? " archivio" : " archivi") + " · " + count + (count === 1 ? " documento" : " documenti");
+}
+function confirmed() {
+  lastCheck = Date.now();
+  const clock = new Date(lastCheck).toLocaleTimeString("it-IT", {hour:"2-digit", minute:"2-digit"});
+  showState(totals() + " · " + clock);
+  summary.title = "Ultimo aggiornamento confermato alle " + clock;
+}
+function hasDraft() {
+  const rename = view.querySelector(".rename input");
+  const a = archives.find(x => x.id === current);
+  return current === SETTINGS || picked.length > 0 || view.querySelector("#name")?.value ||
+    view.querySelector("textarea")?.value || (rename && a && rename.value !== a.name) ||
+    (view.contains(document.activeElement) && document.activeElement.matches("textarea,input"));
+}
+function validArchives(value) {
+  return Array.isArray(value) && value.every(a => a && typeof a.id === "string" &&
+    typeof a.name === "string" && Array.isArray(a.files) &&
+    a.files.every(f => f && typeof f.name === "string")) &&
+    new Set(value.map(a => a.id)).size === value.length;
+}
+function readWithDeadline(task) {
+  let timeout;
+  return Promise.race([task, new Promise((_, no) => {
+    timeout = setTimeout(() => no(new Error("Tempo di attesa superato.")), 30000);
+  })]).finally(() => clearTimeout(timeout));
+}
+function failure() {
+  showState(ready ? "Ultimo elenco confermato · riprova" : "Collegamento non riuscito", true);
+  if (ready) return;
+  view.replaceChildren();
+  const box = el("section", {class:"card"});
+  box.append(el("h2", {}, "Non riesco ad aprire i tuoi archivi"),
+    el("p", {}, "Controlla la rete e scegli Aggiorna. Se l’accesso è cambiato, abbina di nuovo il tuo dispositivo. Non creare un altro archivio."),
+    el("a", {href:"abbina.html?app=index.html", class:"btn"}, "Abbina dispositivo"));
+  view.appendChild(box);
+}
+async function reconcile(manual = false) {
+  if (loading || document.hidden) return;
+  if (busy || writing) {
+    if (manual) showState("Operazione in corso. Riprova tra poco.");
+    return;
+  }
+  if (!navigator.onLine) { failure(); return; }
+  if (!manual && Date.now() - lastCheck < 2000) return;
+  const before = version;
+  loading = true;
+  refresh.disabled = true;
+  if (!ready || manual) showState("Aggiorno l’elenco…");
+  try {
+    const next = await readWithDeadline(run("listArchives"));
+    if (version !== before || writing || busy) return;
+    if (!validArchives(next)) throw Error("Elenco incompleto");
+    if (ready && JSON.stringify(next) === JSON.stringify(archives)) { confirmed(); return; }
+    if (ready && hasDraft()) {
+      showState("Novità disponibili. Termina la modifica e aggiorna.", true);
+      return;
+    }
+    const first = !ready;
+    const saved = first ? store.get("archivi-scheda") : current;
+    const open = view.querySelector("details")?.open;
+    const y = view.querySelector(".scroll")?.scrollTop || 0;
+    archives = next;
+    ready = true;
+    gear.disabled = false;
+    const target = archives.some(a => a.id === saved) ? saved : (archives.find(a => a.files.length)?.id || archives[0]?.id || NEW);
+    select(target);
+    if (!first && target === saved) {
+      const details = view.querySelector("details");
+      if (details && open !== undefined) details.open = open;
+      const scroll = view.querySelector(".scroll");
+      if (scroll) scroll.scrollTop = y;
+    }
+    confirmed();
+  } catch {
+    if (version === before && !writing) failure();
+  } finally {
+    refresh.disabled = false; loading = false;
+  }
+}
+function checkSoon() {
+  clearTimeout(timer);
+  if (!document.hidden) timer = setTimeout(() => reconcile(), 420);
+}
+document.addEventListener("visibilitychange", checkSoon);
+window.addEventListener("pageshow", e => { if (e.persisted) checkSoon(); });
+window.addEventListener("focus", checkSoon);
+window.addEventListener("online", () => { lastCheck = 0; checkSoon(); });
+window.addEventListener("offline", () => showState("Offline · ricollegati per aggiornare", true));
+let lastUse = Date.now();
+for (const ev of ["pointerdown","keydown","touchstart"]) window.addEventListener(ev, () => {lastUse = Date.now();}, {passive:true});
+setInterval(() => {
+  if (ready && !document.hidden && navigator.onLine && Date.now()-lastUse < 600000 && Date.now()-lastCheck > 45000) reconcile();
+}, 60000);
+refresh.onclick = () => reconcile(true);
+gear.disabled = true;
+const settingsVersion = version;
+readWithDeadline(run("getSettings")).then(result => {
+  if (version === settingsVersion && result && current !== SETTINGS) settings = result;
+}).catch(() => {});
+reconcile(true);
+
+
 })();
 </script>
 </body>
